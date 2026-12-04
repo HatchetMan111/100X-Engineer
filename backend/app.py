@@ -51,7 +51,12 @@ class ConfigIn(BaseModel):
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "app": "100x-engineer", "agent": runner.which_agent()}
+    return {
+        "ok": True,
+        "app": "100x-engineer",
+        "agent": runner.which_agent(),
+        "key": runner.key_status(),
+    }
 
 
 @app.get("/api/config")

@@ -26,6 +26,7 @@ header {
   padding: 2px 8px; border-radius: 7px; margin-right: 6px;
 }
 .agent { color: var(--dim); font-size: 13px; }
+.keywarn { color: var(--amber); font-weight: 600; }
 main { display: grid; grid-template-columns: 260px 1fr; gap: 22px; }
 h2 { font-size: 15px; margin: 0 0 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
 h3 { font-size: 13px; margin: 20px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }

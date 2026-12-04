@@ -24,6 +24,7 @@ export default function App() {
   const [mode, setMode] = useState("100x");
   const [name, setName] = useState("");
   const [agent, setAgent] = useState("");
+  const [keyState, setKeyState] = useState("");
   const [screens, setScreens] = useState([]);
   const [err, setErr] = useState("");
   const es = useRef(null);
@@ -32,6 +33,7 @@ export default function App() {
     try {
       const [p, r, h] = await Promise.all([api("/api/projects"), api("/api/runs"), api("/api/health")]);
       setProjects(p); setRuns(r); setAgent(h.agent || "kein Agent gefunden");
+      setKeyState(h.key || "");
     } catch (e) { setErr(String(e)); }
   }, []);
 
@@ -77,7 +79,13 @@ export default function App() {
     <div className="app">
       <header>
         <div className="brand"><span className="badge">100x</span> engineer</div>
-        <div className="agent">Agent: <b>{agent}</b></div>
+        <div className="agent">Agent: <b>{agent}</b>
+          {keyState && keyState !== "ok" && (
+            <span className="keywarn">
+              {keyState === "missing" ? " · kein API-Key" : " · Key ist Platzhalter"}
+            </span>
+          )}
+        </div>
       </header>
 
       {err && <div className="err">{err}</div>}

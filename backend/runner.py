@@ -78,6 +78,20 @@ def _execute(run: dict, project: dict, cfg: dict, root: Path, log_path: Path) ->
         with log_path.open("w", encoding="utf-8") as log:
             log.write(f"$ {' '.join(cmd)}\n\n")
             log.flush()
+            if "codex" in cfg["agent"]["command"] and key_status() != "ok":
+                status = key_status()
+                hint = (
+                    f"OPENROUTER_API_KEY fehlt in {AGENT_ENV}."
+                    if status == "missing"
+                    else f"Der Key in {AGENT_ENV} ist noch der Platzhalter."
+                )
+                log.write(f"[abgebrochen] {hint}\n")
+                log.write("Echten Key setzen:\n")
+                log.write(f'  printf "OPENROUTER_API_KEY=%s\\n" "sk-or-v1-..." > {AGENT_ENV} && chmod 600 {AGENT_ENV}\n')
+                error = hint
+                exit_code = 78
+                db.finish_run(rid, "done", exit_code, "needs-work", None, error)
+                return
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(root),
@@ -176,6 +190,18 @@ def cleanup() -> None:
     for path in Path(config.load()["workspace"]).glob("*/run-*.log"):
         if path.stat().st_size > 5_000_000:
             path.unlink(missing_ok=True)
+
+
+def key_status() -> str:
+    """ok | missing | placeholder – ohne den Key je auszugeben."""
+    env = _load_env_file()
+    key = env.get("OPENROUTER_API_KEY", "").strip()
+    if not key:
+        return "missing"
+    # Echte OpenRouter-Keys sind lang (sk-or-v1- + ~64 Zeichen).
+    if len(key) < 40 or "DEIN" in key.upper() or "ECHT" in key.upper():
+        return "placeholder"
+    return "ok"
 
 
 def which_agent() -> str | None:
