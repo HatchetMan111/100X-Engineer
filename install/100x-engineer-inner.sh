@@ -73,19 +73,27 @@ case "$AGENT_CHOICE" in
   codex)
     npm install -g --no-audit --no-fund --loglevel=error @openai/codex
     mkdir -p /root/.codex
-    if [ -n "$OPENROUTER_KEY" ]; then
-      cat > /root/.codex/config.toml <<EOF
+    cat > /root/.codex/config.toml <<EOF
 model_provider = "openrouter"
-model = "anthropic/claude-sonnet-4.5"
+model = "${CODEX_MODEL:-anthropic/claude-sonnet-4.5}"
 
 [model_providers.openrouter]
 name = "OpenRouter"
 base_url = "https://openrouter.ai/api/v1"
 env_key = "OPENROUTER_API_KEY"
 EOF
+    if [ -n "$OPENROUTER_KEY" ]; then
       printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_KEY" > /opt/100x-engineer/agent.env
       chmod 600 /opt/100x-engineer/agent.env
-      "$APP_DIR/venv/bin/python" - <<'PY'
+      msg_ok "OpenRouter-Key in agent.env abgelegt (mode 600)"
+    else
+      touch /opt/100x-engineer/agent.env
+      chmod 600 /opt/100x-engineer/agent.env
+      msg_warn "Kein Key übergeben – OPENROUTER_API_KEY in /opt/100x-engineer/agent.env eintragen:"
+      msg_warn "  echo 'OPENROUTER_API_KEY=sk-or-v1-...' > /opt/100x-engineer/agent.env && chmod 600 /opt/100x-engineer/agent.env"
+    fi
+    # Config IMMER auf Codex stellen, auch ohne Key – sonst bliebe claude aktiv.
+    "$APP_DIR/venv/bin/python" - <<'PY'
 import json, pathlib
 p = pathlib.Path("/opt/100x-engineer/config.json")
 cfg = json.loads(p.read_text()) if p.exists() else {}
@@ -99,10 +107,7 @@ cfg.setdefault("verify", {}).update({
 })
 p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
 PY
-      msg_ok "Codex + OpenRouter konfiguriert (Key in agent.env, mode 600)"
-    else
-      msg_warn "Codex ohne Key – OPENROUTER_API_KEY in /opt/100x-engineer/agent.env eintragen"
-    fi
+    msg_ok "Agent-Befehl auf Codex gestellt"
     ;;
   *)
     msg_warn "Kein Agent installiert – später per --agent claude|codex oder manuell"
