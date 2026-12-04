@@ -22,6 +22,9 @@ DEFAULTS: dict[str, Any] = {
         # {project} durch den Projektordner. shlex-quoting übernimmt der Runner.
         "command": "claude -p {brief} --output-format stream-json --verbose",
         "label": "Claude Code",
+        # Zusätzliche Umgebungsvariablen für den Agenten (z. B. OpenRouter).
+        # Werte stehen besser in /opt/100x-engineer/agent.env (mode 600).
+        "env": {},
     },
     "verify": {
         "enabled": True,

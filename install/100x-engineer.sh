@@ -16,6 +16,11 @@
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen):
 #    ... " --id 250 --memory 2048 --cores 2
+#    ... " --agent codex --openrouter-key sk-or-v1-...
+#
+#  --agent     auto | claude | codex | none  (Standard: auto = nichts)
+#  --openrouter-key  OpenRouter-Key; nur mit --agent codex sinnvoll.
+#              Landet in /opt/100x-engineer/agent.env (mode 600).
 #
 #  Update / Status / Deinstall / Debug:
 #    ... " --update | --status | --uninstall | --debug
@@ -47,6 +52,8 @@ CT_BRIDGE="vmbr0"
 CT_IP=""
 CT_TEMPLATE=""
 WEB_PORT="$APP_PORT"
+AGENT_CHOICE="${X100E_AGENT:-auto}"
+OPENROUTER_KEY="${OPENROUTER_API_KEY:-}"
 MODE="install"
 DEBUG=0
 ASSUME_YES=0
@@ -139,6 +146,8 @@ parse_args() {
       --bridge)     CT_BRIDGE="${args[1]}"; args=("${args[@]:2}") ;;
       --ip)         CT_IP="${args[1]}"; args=("${args[@]:2}") ;;
       --port)       WEB_PORT="${args[1]}"; args=("${args[@]:2}") ;;
+      --agent)      AGENT_CHOICE="${args[1]}"; args=("${args[@]:2}") ;;
+      --openrouter-key) OPENROUTER_KEY="${args[1]}"; args=("${args[@]:2}") ;;
       --update)     MODE="update"; args=("${args[@]:1}") ;;
       --uninstall)  MODE="uninstall"; args=("${args[@]:1}") ;;
       --status)     MODE="status"; args=("${args[@]:1}") ;;
@@ -340,6 +349,8 @@ do_install() {
   msg_info "Führe Installation im Container aus"
   if ! pct exec "$ctid" -- env \
       APP_PORT="$WEB_PORT" \
+      AGENT_CHOICE="$AGENT_CHOICE" \
+      OPENROUTER_KEY="$OPENROUTER_KEY" \
       TZ="$TZ_NAME" \
       bash -c "set -o pipefail; bash /root/100x-engineer-inner.sh 2>&1 | tee /var/log/100x-engineer-setup.log"
   then

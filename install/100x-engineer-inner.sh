@@ -10,6 +10,8 @@ set -Eeuo pipefail
 APP_DIR="/opt/100x-engineer"
 SRC_DIR="/root/100x-engineer-src"
 APP_PORT="${APP_PORT:-8790}"
+AGENT_CHOICE="${AGENT_CHOICE:-auto}"
+OPENROUTER_KEY="${OPENROUTER_KEY:-}"
 LOG_FILE="/var/log/100x-engineer-setup.log"
 
 C_RESET=$'\033[0m'; C_INFO=$'\033[34m'; C_OK=$'\033[32m'; C_WARN=$'\033[33m'; C_ERR=$'\033[31m'
@@ -61,6 +63,51 @@ cd "$APP_DIR/web"
 npm install --no-audit --no-fund --loglevel=error
 npm run build
 msg_ok "Frontend gebaut"
+
+msg_info "Richte Agent ein (${AGENT_CHOICE})"
+case "$AGENT_CHOICE" in
+  claude)
+    npm install -g --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code
+    msg_ok "Claude Code installiert – Login nötig: pct exec <id> -- claude login"
+    ;;
+  codex)
+    npm install -g --no-audit --no-fund --loglevel=error @openai/codex
+    mkdir -p /root/.codex
+    if [ -n "$OPENROUTER_KEY" ]; then
+      cat > /root/.codex/config.toml <<EOF
+model_provider = "openrouter"
+model = "anthropic/claude-sonnet-4.5"
+
+[model_providers.openrouter]
+name = "OpenRouter"
+base_url = "https://openrouter.ai/api/v1"
+env_key = "OPENROUTER_API_KEY"
+EOF
+      printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_KEY" > /opt/100x-engineer/agent.env
+      chmod 600 /opt/100x-engineer/agent.env
+      "$APP_DIR/venv/bin/python" - <<'PY'
+import json, pathlib
+p = pathlib.Path("/opt/100x-engineer/config.json")
+cfg = json.loads(p.read_text()) if p.exists() else {}
+cfg.setdefault("agent", {}).update({
+    "command": "codex exec --full-auto --skip-git-repo-check {brief}",
+    "label": "Codex (OpenRouter)",
+})
+cfg.setdefault("verify", {}).update({
+    "enabled": True, "test_command": "", "screenshot_url": "",
+    "viewports": [1440, 1024, 768, 390],
+})
+p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
+PY
+      msg_ok "Codex + OpenRouter konfiguriert (Key in agent.env, mode 600)"
+    else
+      msg_warn "Codex ohne Key – OPENROUTER_API_KEY in /opt/100x-engineer/agent.env eintragen"
+    fi
+    ;;
+  *)
+    msg_warn "Kein Agent installiert – später per --agent claude|codex oder manuell"
+    ;;
+esac
 
 msg_info "Richte systemd-Service ein"
 sed "s/--port 8790/--port ${APP_PORT}/" "$APP_DIR/systemd/100x-engineer.service" \

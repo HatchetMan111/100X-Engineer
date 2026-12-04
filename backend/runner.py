@@ -14,6 +14,21 @@ import db
 import prompts
 
 _THREADS: dict[int, threading.Thread] = {}
+AGENT_ENV = Path(os.environ.get("X100E_AGENT_ENV", "/opt/100x-engineer/agent.env"))
+
+
+def _load_env_file() -> dict[str, str]:
+    """agent.env: eine KEY=VALUE-Zeile pro Variable. Fehlt sie, ist es egal."""
+    if not AGENT_ENV.exists():
+        return {}
+    out: dict[str, str] = {}
+    for raw in AGENT_ENV.read_text("utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        out[key.strip()] = value.strip().strip('"').strip("'")
+    return out
 
 
 def _build_command(template: str, brief: str, project: Path) -> list[str]:
@@ -70,7 +85,8 @@ def _execute(run: dict, project: dict, cfg: dict, root: Path, log_path: Path) ->
                 stderr=subprocess.STDOUT,
                 text=True,
                 bufsize=1,
-                env={**os.environ, "X100E_PROJECT": str(root)},
+                env={**os.environ, **cfg["agent"].get("env", {}), **_load_env_file(),
+                     "X100E_PROJECT": str(root)},
             )
             assert proc.stdout is not None
             for line in proc.stdout:

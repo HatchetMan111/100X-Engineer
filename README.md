@@ -35,6 +35,10 @@ Das Skript erzeugt einen **unprivilegierten LXC** (Standard: 2 vCPU, 2 GB RAM,
 Danach prüft es selbst: Service aktiv, `GET /api/health` = HTTP 200, Autostart
 gesetzt. Der Container bekommt `onboot: 1`.
 
+**Der Installer installiert bewusst kein Modell mit.** Ohne `--agent` läuft die
+App, aber jeder Lauf endet mit „Agenten-Befehl nicht gefunden". Siehe
+[Schritt 1](#schritt-1--agent-einrichten-einmalig).
+
 Am Ende steht die Adresse da, zum Beispiel:
 
 ```
@@ -47,20 +51,36 @@ Container: 113  (Hostname: 100x-engineer)
 
 ### Schritt 1 – Agent einrichten (einmalig)
 
-Die App führt keine eigenen Modelle aus. Sie startet bei jedem Lauf einen
-**Agenten-Befehl**, der auf dem Container installiert sein muss. Standard ist
-Claude Code:
+Die App denkt nicht selbst. Sie startet bei jedem Lauf einen **Agenten**, und der
+Agent braucht ein Modell. Drei Wege:
+
+**A) OpenRouter (kein Abo, ein Key)** – empfohlen, wenn du schon einen
+OpenRouter-Key hast. Der Installer richtet Codex + OpenRouter ein:
+
+```bash
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/100X-Engineer/main/install/100x-engineer.sh)" \
+  --agent codex --openrouter-key sk-or-v1-DEINKEY
+```
+
+Der Key landet in `/opt/100x-engineer/agent.env` (mode 600) und wird nur an den
+Agenten-Prozess vererbt, nicht an die Web-UI. Kosten entstehen pro Lauf im
+OpenRouter-Konto.
+
+**B) Claude-Abo** – Claude Code installieren und einloggen:
 
 ```bash
 pct exec 113 -- npm install -g @anthropic-ai/claude-code
 pct exec 113 -- claude login
 ```
 
+**C) Später manuell** – Agent nachträglich installieren, dann in
+`/opt/100x-engineer/config.json` den Befehl anpassen.
+
 Danach prüfen, ob die App ihn sieht:
 
 ```bash
 curl -s http://10.120.1.179:8790/api/health
-# {"ok":true,"app":"100x-engineer","agent":"/usr/bin/claude"}
+# {"ok":true,"app":"100x-engineer","agent":"/usr/bin/codex"}
 ```
 
 Der Pfad kann abweichen (`/usr/local/bin/claude` o. ä.) – wichtig ist, dass
@@ -142,6 +162,8 @@ Projektordner gelesen, nicht aus dem Report.
 | Meldung | Ursache / Lösung |
 |---|---|
 | `Agenten-Befehl nicht gefunden: claude` | Agent nicht installiert → Schritt 1 |
+| `Agenten-Befehl nicht gefunden: codex` | `--agent codex` beim Install vergessen |
+| `OAUTH / 401` im Log | OpenRouter-Key fehlt/falsch → `agent.env` prüfen |
 | `Projekt nicht gefunden` | Projekt wurde gelöscht, Seite neu laden |
 | Log bleibt leer | Agent startet nicht; Befehl in der Config prüfen |
 | `Kein Report vorhanden` | Agent hat kein `.100x/REPORT.html` geschrieben |
@@ -154,7 +176,11 @@ Projektordner gelesen, nicht aus dem Report.
 
 ```json
 {
-  "agent": { "command": "claude -p {brief} --output-format stream-json --verbose", "label": "Claude Code" },
+  "agent": {
+    "command": "codex exec --full-auto --skip-git-repo-check {brief}",
+    "label": "Codex (OpenRouter)",
+    "env": {}
+  },
   "verify": { "enabled": true, "test_command": "", "screenshot_url": "", "viewports": [1440, 1024, 768, 390] }
 }
 ```
@@ -162,6 +188,16 @@ Projektordner gelesen, nicht aus dem Report.
 `{brief}` wird durch den ausgearbeiteten Prompt ersetzt, `{project}` durch den
 Projektordner. Der Befehl wird **nicht** über eine Shell ausgeführt, sondern
 sauber in Argumente zerlegt – keine Injection über den Brief.
+
+**Secrets** gehören nicht in die Config, sondern in
+`/opt/100x-engineer/agent.env`:
+
+```
+OPENROUTER_API_KEY=sk-or-v1-...
+```
+
+Eine `KEY=VALUE`-Zeile pro Variable, `#` für Kommentare. Die Datei wird bei jedem
+Lauf gelesen und nur an den Agenten vererbt.
 
 `verify.test_command` ist optional: wird ein Test-Befehl eingetragen, läuft er
 nach dem Agenten und ein Nicht-Null-Exit macht den Lauf zu `needs-work`.
