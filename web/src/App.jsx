@@ -24,6 +24,7 @@ export default function App() {
   const [mode, setMode] = useState("100x");
   const [name, setName] = useState("");
   const [agent, setAgent] = useState("");
+  const [screens, setScreens] = useState([]);
   const [err, setErr] = useState("");
   const es = useRef(null);
 
@@ -35,6 +36,11 @@ export default function App() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!run) { setScreens([]); return; }
+    api(`/api/runs/${run.id}/screens`).then(setScreens).catch(() => setScreens([]));
+  }, [run?.id, log]);
 
   useEffect(() => {
     if (!run) return;
@@ -126,6 +132,19 @@ export default function App() {
                     )}
                   </div>
                   <pre>{log || "…"}</pre>
+                  {screens.length > 0 && (
+                    <>
+                      <h3>Screenshots</h3>
+                      <div className="shots">
+                        {screens.map((s) => (
+                          <a key={s.name} href={s.url} target="_blank" rel="noreferrer">
+                            <img src={s.url} alt={s.name} loading="lazy" />
+                            <span>{s.name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </>

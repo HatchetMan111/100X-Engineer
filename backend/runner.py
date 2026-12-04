@@ -125,6 +125,37 @@ def report_html(rid: int) -> str | None:
     return path.read_text("utf-8", errors="replace") if path.exists() else None
 
 
+def screens_dir(rid: int) -> Path | None:
+    """Ordner .100x/screens/ im Projekt – dort legt der Agent seine Bilder ab."""
+    run = db.get_run(rid)
+    if not run:
+        return None
+    project = db.get_project(run["project_id"])
+    if not project:
+        return None
+    path = Path(project["path"]) / ".100x" / "screens"
+    return path if path.is_dir() else None
+
+
+def list_screens(rid: int) -> list[str]:
+    path = screens_dir(rid)
+    if path is None:
+        return []
+    allowed = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+    return sorted(p.name for p in path.iterdir() if p.is_file() and p.suffix.lower() in allowed)
+
+
+def screen_file(rid: int, name: str) -> Path | None:
+    # Kein Pfad-Ausbruch: nur reine Dateinamen aus dem eigenen Ordner.
+    if not name or name != Path(name).name or name.startswith("."):
+        return None
+    path = screens_dir(rid)
+    if path is None:
+        return None
+    candidate = path / name
+    return candidate if candidate.is_file() else None
+
+
 def cleanup() -> None:
     for path in Path(config.load()["workspace"]).glob("*/run-*.log"):
         if path.stat().st_size > 5_000_000:

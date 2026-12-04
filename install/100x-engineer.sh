@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  ⚙ 100x-engineer – One-Click-Installer (Proxmox VE)
-#  https://github.com/HatchetMan111/100x-engineer
+#  https://github.com/HatchetMan111/100X-Engineer
 #
 #  Lokale Web-UI für den 100x-Workflow: Projekt anlegen, Brief rein, Lauf
 #  starten (Plan → Build → Polish → Test → Review → Report), Live-Log und
@@ -12,7 +12,7 @@
 #  ein systemd-Service. Kein Docker nötig.
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/100x-engineer/main/install/100x-engineer.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/100X-Engineer/main/install/100x-engineer.sh)"
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen):
 #    ... " --id 250 --memory 2048 --cores 2
@@ -29,12 +29,12 @@ set -Eeuo pipefail
 # ── Defaults ────────────────────────────────────────────────────────────────
 APP_NAME="100x-engineer"
 CT_HOSTNAME="100x-engineer"
-REPO_URL="https://github.com/HatchetMan111/100x-engineer"
-RAW_URL="${X100E_RAW_URL:-https://raw.githubusercontent.com/HatchetMan111/100x-engineer/main/install/100x-engineer.sh}"
+REPO_URL="https://github.com/HatchetMan111/100X-Engineer"
+RAW_URL="${X100E_RAW_URL:-https://raw.githubusercontent.com/HatchetMan111/100X-Engineer/main/install/100x-engineer.sh}"
 ONE_LINER="bash -c \"\$(wget -qLO - ${RAW_URL})\""
 # Basis-URLs für den Testbetrieb überschreibbar (Standard: GitHub).
-RAW_BASE="${X100E_RAW_BASE:-https://raw.githubusercontent.com/HatchetMan111/100x-engineer/main}"
-TARBALL_BASE="${X100E_TARBALL_BASE:-https://codeload.github.com/HatchetMan111/100x-engineer/tar.gz/refs/heads/main}"
+RAW_BASE="${X100E_RAW_BASE:-https://raw.githubusercontent.com/HatchetMan111/100X-Engineer/main}"
+TARBALL_BASE="${X100E_TARBALL_BASE:-https://codeload.github.com/HatchetMan111/100X-Engineer/tar.gz/refs/heads/main}"
 APP_PORT="8790"
 DEFAULT_CORES=2
 DEFAULT_RAM=2048
@@ -305,7 +305,7 @@ do_install() {
 
   local ok=0 base
   for base in "$RAW_BASE" \
-              "https://cdn.jsdelivr.net/gh/HatchetMan111/100x-engineer@main"; do
+              "https://cdn.jsdelivr.net/gh/HatchetMan111/100X-Engineer@main"; do
     if wget -qLO "$stage/inner.sh" "$base/install/100x-engineer-inner.sh" 2>/dev/null; then
       ok=1; break
     fi
@@ -317,7 +317,7 @@ do_install() {
   local tarball="$stage/src.tar.gz"
   ok=0
   for base in "$TARBALL_BASE" \
-              "https://github.com/HatchetMan111/100x-engineer/archive/refs/heads/main.tar.gz"; do
+              "https://github.com/HatchetMan111/100X-Engineer/archive/refs/heads/main.tar.gz"; do
     if wget -qO "$tarball" "$base" 2>/dev/null; then ok=1; break; fi
   done
   [ "$ok" -eq 1 ] || die "Konnte Quellcode nicht von GitHub laden"

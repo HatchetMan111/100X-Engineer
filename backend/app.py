@@ -9,7 +9,7 @@ import unicodedata
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -146,6 +146,22 @@ def run_report(rid: int) -> HTMLResponse:
     if html is None:
         raise HTTPException(404, "Kein Report vorhanden")
     return HTMLResponse(html)
+
+
+@app.get("/api/runs/{rid}/screens")
+def run_screens(rid: int) -> list[dict]:
+    return [
+        {"name": name, "url": f"/api/runs/{rid}/screens/{name}"}
+        for name in runner.list_screens(rid)
+    ]
+
+
+@app.get("/api/runs/{rid}/screens/{name}")
+def run_screen(rid: int, name: str) -> FileResponse:
+    path = runner.screen_file(rid, name)
+    if path is None:
+        raise HTTPException(404, "Kein Screenshot")
+    return FileResponse(path)
 
 
 @app.get("/", response_model=None)

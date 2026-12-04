@@ -57,6 +57,9 @@ pre {
 .dot.done { background: var(--lime); }
 .dot.error { background: var(--red); }
 .empty { color: var(--dim); padding: 40px 0; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.shots a { text-decoration: none; color: var(--dim); font-size: 12px; }
+.shots img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; margin-bottom: 4px; }
 .err { background: #2a1414; border: 1px solid var(--red); padding: 10px; border-radius: 9px; margin-bottom: 14px; }
 a { color: var(--lime); }
 @media (max-width: 720px) { main { grid-template-columns: 1fr; } }

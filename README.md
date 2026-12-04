@@ -1,9 +1,9 @@
 # ⚙ 100x-engineer
 
-Lokale Web-UI für den **100x-Workflow**: Projekt anlegen, einen Satz Brief
-eintippen, Lauf starten – und der Agent arbeitet den Auftrag nach der 100x-Methode
-ab (Plan → Build → Polish → Test → Review → Report). Live-Log im Browser, Report
-am Ende. Vollständig lokal, kein Cloud-Dienst, keine Weitergabe nach außen.
+Lokale Web-UI für den **100x-Workflow**: Projekt anlegen, einen Satz schreiben,
+Lauf starten – und der Agent arbeitet den Auftrag nach der 100x-Methode ab
+(Plan → Build → Polish → Test → Review → Report). Live-Log im Browser, Report am
+Ende. Vollständig lokal, kein Cloud-Dienst.
 
 > Die Methode ist inspiriert vom Open-Source-Skill
 > [100x-engineer-skill](https://github.com/DeadInternetStudios/100x-engineer-skill)
@@ -11,16 +11,18 @@ am Ende. Vollständig lokal, kein Cloud-Dienst, keine Weitergabe nach außen.
 > dieselbe Vorgehensweise als Prompt an einen Agenten übergibt und die Belege
 > (Log, Screenshots, Report) selbst verwaltet.
 
-## Einzeiler-Installation (Proxmox-Host, als root)
+---
+
+## Installation (Proxmox-Host, als root)
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/100x-engineer/main/install/100x-engineer.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/100X-Engineer/main/install/100x-engineer.sh)"
 ```
 
 Optionen direkt hinter dem schließenden Anführungszeichen:
 
 ```bash
-... " --id 250 --memory 2048 --cores 2 --disk 12
+... " --id 250 --memory 2048 --cores 2 --rootfs 12
 ... " --update      # Container aktualisieren
 ... " --status      # Status + URL anzeigen
 ... " --uninstall   # Container löschen (fragt nach)
@@ -31,17 +33,91 @@ Das Skript erzeugt einen **unprivilegierten LXC** (Standard: 2 vCPU, 2 GB RAM,
 512 MB Swap, 8 GB Disk), nimmt die **nächste freie CT-ID** und den **Thin-Pool**
 (`local-lvm`), installiert Python 3, Node.js 22, die App und den systemd-Service.
 Danach prüft es selbst: Service aktiv, `GET /api/health` = HTTP 200, Autostart
-gesetzt. Container bekommt `onboot: 1`.
+gesetzt. Der Container bekommt `onboot: 1`.
 
-## Web-UI
+Am Ende steht die Adresse da, zum Beispiel:
 
-`http://<container-ip>:8790`
+```
+Web-UI:    http://10.120.1.179:8790
+Container: 113  (Hostname: 100x-engineer)
+```
+---
 
-- **Projekte** anlegen (Name genügt, Slug wird erzeugt)
-- **Brief** eintippen, Modus wählen, **Lauf starten**
-- **Live-Log** per SSE, danach **Report** (`.100x/REPORT.html`) öffnen
+## Benutzung
 
-## Modi
+### Schritt 1 – Agent einrichten (einmalig)
+
+Die App führt keine eigenen Modelle aus. Sie startet bei jedem Lauf einen
+**Agenten-Befehl**, der auf dem Container installiert sein muss. Standard ist
+Claude Code:
+
+```bash
+pct exec 113 -- npm install -g @anthropic-ai/claude-code
+pct exec 113 -- claude login
+```
+
+Danach prüfen, ob die App ihn sieht:
+
+```bash
+curl -s http://10.120.1.179:8790/api/health
+# {"ok":true,"app":"100x-engineer","agent":"/usr/bin/claude"}
+```
+
+Der Pfad kann abweichen (`/usr/local/bin/claude` o. ä.) – wichtig ist, dass
+`agent` nicht `null` ist.
+
+Steht dort `"agent":null`, fehlt der Agent noch – die App läuft trotzdem, aber
+jeder Lauf endet mit `Agenten-Befehl nicht gefunden: …`.
+
+### Schritt 2 – Web-UI öffnen
+
+`http://<container-ip>:8790` im Browser. Links die Projektliste, rechts der
+Arbeitsbereich.
+
+### Schritt 3 – Projekt anlegen
+
+Name in das Feld unter **Projekte** tippen, `+` drücken. Fertig – der Slug und
+der Projektordner werden automatisch erzeugt. Ein Projekt ist der Ort, in dem der
+Agent arbeitet; mehrere Projekte bleiben getrennt.
+
+### Schritt 4 – Brief schreiben
+
+Den Auftrag in das Textfeld tippen. Ein Satz reicht, aber je genauer, desto
+besser. Der Agent bekommt daraus einen vollständigen Auftrag (Ziel, Regeln, die
+sechs Eigenschaften pro Block, die acht Schritte, die harte Prüfung).
+
+Beispiel:
+
+> Ein Rechner für die Werkstatt: Materialkosten, Arbeitszeit und Stundensatz
+> eingeben, Ergebnis als Angebot mit Mehrwertsteuer anzeigen. Auf dem Handy
+> bedienbar, PDF-Export.
+
+Gut sind drei Dinge im Brief: **was** gebaut wird, **für wen**, und **was nicht
+brechen darf** (z. B. „Beträge immer auf zwei Dezimalen, nie 12,5 statt 12,50").
+
+### Schritt 5 – Lauf starten
+
+Modus wählen, **Lauf starten**. Der Lauf läuft im Hintergrund weiter, auch wenn
+der Browser zu ist.
+
+### Schritt 6 – Live-Log lesen
+
+Beim Starten eines Laufs öffnet sich das Log und wächst live mit (SSE). Darin
+steht der ausgearbeitete Prompt und alles, was der Agent ausgibt. Die Punkte in
+der Liste zeigen den Stand: **gelb** = läuft, **grün** = fertig, **rot** =
+Fehler.
+
+### Schritt 7 – Report öffnen
+
+Steht ein Report bereit, erscheint oben **Report ↗**. Er liegt zusätzlich im
+Projektordner als `.100x/REPORT.html` und enthält den Moment, den Test, die
+Ergebnisse und die offenen Punkte.
+
+Hat der Agent Bilder unter `.100x/screens/` abgelegt, erscheinen sie unter dem
+Log als **Screenshots** – anklickbar in voller Größe. Die Bilder werden aus dem
+Projektordner gelesen, nicht aus dem Report.
+
+### Modi
 
 | Modus | Zweck |
 |---|---|
@@ -50,9 +126,30 @@ gesetzt. Container bekommt `onboot: 1`.
 | `100x-solo` | Alles in einem Chat, ohne Subagenten |
 | `100x-overnight` | Langer Lauf, trifft Entscheidungen selbst |
 | `100x-judge` | Nur reviewen, nichts Neues bauen |
-## Agenten konfigurieren
 
-Welcher Befehl einen Lauf ausführt, steht in
+### Was die Anzeigen bedeuten
+
+| Anzeige | Bedeutung |
+|---|---|
+| `running` | Lauf läuft noch |
+| `done` + `ready` | Fertig, Exit 0, Report liegt vor |
+| `done` + `fine` | Fertig, Exit 0, aber kein Report erzeugt |
+| `done` + `needs-work` | Fehler oder Exit ≠ 0 – Grund steht im Log |
+| `Agent: kein Agent gefunden` | Agent fehlt (Schritt 1) |
+
+### Typische Fehler
+
+| Meldung | Ursache / Lösung |
+|---|---|
+| `Agenten-Befehl nicht gefunden: claude` | Agent nicht installiert → Schritt 1 |
+| `Projekt nicht gefunden` | Projekt wurde gelöscht, Seite neu laden |
+| Log bleibt leer | Agent startet nicht; Befehl in der Config prüfen |
+| `Kein Report vorhanden` | Agent hat kein `.100x/REPORT.html` geschrieben |
+
+---
+
+## Konfiguration
+
 `/opt/100x-engineer/config.json`:
 
 ```json
@@ -66,9 +163,8 @@ Welcher Befehl einen Lauf ausführt, steht in
 Projektordner. Der Befehl wird **nicht** über eine Shell ausgeführt, sondern
 sauber in Argumente zerlegt – keine Injection über den Brief.
 
-Ohne installierten Agenten startet die App trotzdem, zeigt aber
-`Agent: kein Agent gefunden` und jeder Lauf endet mit einer klaren Fehlermeldung
-im Log.
+`verify.test_command` ist optional: wird ein Test-Befehl eingetragen, läuft er
+nach dem Agenten und ein Nicht-Null-Exit macht den Lauf zu `needs-work`.
 
 ## Update / Deinstall
 
