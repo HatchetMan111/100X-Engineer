@@ -1,0 +1,18 @@
+[Unit]
+Description=100x-engineer – lokale Web-UI für den 100x-Workflow
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/100x-engineer/backend
+Environment=X100E_CONFIG=/opt/100x-engineer/config.json
+Environment=X100E_DB=/opt/100x-engineer/app.db
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/100x-engineer/venv/bin/uvicorn app:app --host 0.0.0.0 --port 8790
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

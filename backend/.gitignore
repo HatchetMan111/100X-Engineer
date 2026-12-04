@@ -1,0 +1,5 @@
+app.db
+app.db-wal
+app.db-shm
+config.json
+projects/

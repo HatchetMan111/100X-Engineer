@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  100x-engineer – Inneres Skript (läuft IM LXC-Container)
+#  Wird vom Host-Skript über pct exec aufgerufen. Kein Docker, kein root-Server.
+# =============================================================================
+set -Eeuo pipefail
+
+# 100X-ENGINEER-INNER-VERSION 1
+
+APP_DIR="/opt/100x-engineer"
+SRC_DIR="/root/100x-engineer-src"
+APP_PORT="${APP_PORT:-8790}"
+LOG_FILE="/var/log/100x-engineer-setup.log"
+
+C_RESET=$'\033[0m'; C_INFO=$'\033[34m'; C_OK=$'\033[32m'; C_WARN=$'\033[33m'; C_ERR=$'\033[31m'
+msg_info() { echo "${C_INFO}ℹ${C_RESET} $*"; }
+msg_ok()   { echo "${C_OK}✓${C_RESET} $*"; }
+msg_warn() { echo "${C_WARN}!${C_RESET} $*"; }
+msg_error(){ echo "${C_ERR}✗${C_RESET} $*" >&2; }
+
+on_error() {
+  local ec=$1 line=$2 cmd=$3 f=1
+  msg_error "Fehler im Container – Exit ${ec}, Zeile ${line}"
+  msg_error "Befehl: ${cmd}"
+  while (( f < ${#FUNCNAME[@]} )); do
+    msg_error "  ↳ ${FUNCNAME[$f]}() @ ${BASH_SOURCE[$((f-1))]:-?}:${BASH_LINENO[$((f-1))]:-?}"
+    f=$((f+1))
+  done
+  [ -f "$LOG_FILE" ] && { msg_info "Letzte Logzeilen:"; tail -n 25 "$LOG_FILE" | sed 's/^/    /' >&2; }
+  exit "$ec"
+}
+trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
+
+msg_info "Installiere Systempakete"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq python3 python3-venv python3-pip curl ca-certificates gnupg git >/dev/null
+
+if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -c2- | cut -d. -f1)" -lt 22 ]; then
+  msg_info "Installiere Node.js 22"
+  curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh
+  bash /tmp/nodesource_setup.sh >/dev/null 2>&1
+  apt-get install -y -qq nodejs >/dev/null
+  rm -f /tmp/nodesource_setup.sh
+fi
+msg_ok "Node $(node -v), npm $(npm -v)"
+
+msg_info "Kopiere App nach ${APP_DIR}"
+mkdir -p "$APP_DIR"
+cp -r "$SRC_DIR/backend" "$SRC_DIR/web" "$SRC_DIR/systemd" "$APP_DIR/"
+rm -rf "$APP_DIR/web/node_modules" "$APP_DIR/web/dist"
+mkdir -p "$APP_DIR/projects"
+
+msg_info "Python-Umgebung"
+python3 -m venv "$APP_DIR/venv"
+"$APP_DIR/venv/bin/pip" install --quiet --upgrade pip
+"$APP_DIR/venv/bin/pip" install --quiet -r "$APP_DIR/backend/requirements.txt"
+
+msg_info "Baue Frontend (React/Vite)"
+cd "$APP_DIR/web"
+npm install --no-audit --no-fund --loglevel=error
+npm run build
+msg_ok "Frontend gebaut"
+
+msg_info "Richte systemd-Service ein"
+sed "s/--port 8790/--port ${APP_PORT}/" "$APP_DIR/systemd/100x-engineer.service" \
+  > "/etc/systemd/system/100x-engineer.service"
+systemctl daemon-reload
+systemctl enable 100x-engineer >/dev/null 2>&1
+systemctl restart 100x-engineer
+
+msg_info "Verifiziere"
+for _ in $(seq 1 20); do
+  systemctl is-active --quiet 100x-engineer && break
+  sleep 1
+done
+systemctl is-active --quiet 100x-engineer || { journalctl -u 100x-engineer -n 30 --no-pager >&2; exit 1; }
+msg_ok "Service aktiv"
+
+code=""
+for _ in $(seq 1 20); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 4 "http://127.0.0.1:${APP_PORT}/api/health" || true)"
+  [ "$code" = "200" ] && break
+  sleep 1
+done
+[ "$code" = "200" ] || { journalctl -u 100x-engineer -n 30 --no-pager >&2; msg_error "HTTP ${code}"; exit 1; }
+msg_ok "Web-UI antwortet (HTTP 200)"
+msg_info "Fertig – 100x-engineer läuft auf Port ${APP_PORT}"
