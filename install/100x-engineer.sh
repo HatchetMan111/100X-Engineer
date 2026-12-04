@@ -312,20 +312,23 @@ do_install() {
   stage="$STAGE_DIR"
   trap 'rm -rf "${STAGE_DIR:-}"' EXIT
 
+  # jsDelivr zuerst: raw.githubusercontent.com hängt bei neuen Commits
+  # minutenlang am CDN-Cache und liefert dann eine veraltete inner.sh.
   local ok=0 base
-  for base in "$RAW_BASE" \
-              "https://cdn.jsdelivr.net/gh/HatchetMan111/100X-Engineer@main"; do
+  for base in "https://cdn.jsdelivr.net/gh/HatchetMan111/100X-Engineer@main" \
+              "https://raw.githubusercontent.com/HatchetMan111/100X-Engineer/main"; do
     if wget -qLO "$stage/inner.sh" "$base/install/100x-engineer-inner.sh" 2>/dev/null; then
-      ok=1; break
+      if grep -q "100X-ENGINEER-INNER-VERSION" "$stage/inner.sh"; then
+        ok=1; break
+      fi
     fi
   done
-  [ "$ok" -eq 1 ] || die "Konnte 100x-engineer-inner.sh nicht von GitHub laden"
-  grep -q "100X-ENGINEER-INNER-VERSION" "$stage/inner.sh" \
-    || die "Inner-Skript ohne Versions-Marker – CDN-Lag? Bitte erneut versuchen."
+  [ "$ok" -eq 1 ] || die "Konnte 100x-engineer-inner.sh nicht laden (GitHub + jsDelivr fehlgeschlagen)"
 
   local tarball="$stage/src.tar.gz"
   ok=0
   for base in "$TARBALL_BASE" \
+              "https://codeload.github.com/HatchetMan111/100X-Engineer/tar.gz/refs/heads/main" \
               "https://github.com/HatchetMan111/100X-Engineer/archive/refs/heads/main.tar.gz"; do
     if wget -qO "$tarball" "$base" 2>/dev/null; then ok=1; break; fi
   done
