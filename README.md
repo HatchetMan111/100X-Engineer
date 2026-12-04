@@ -238,3 +238,19 @@ dem LAN oder über VPN.
 ## Lizenz
 
 MIT – siehe [LICENSE](LICENSE).
+## Modell wählen (Codex + OpenRouter)
+
+`/root/.codex/config.toml` im Container:
+
+```toml
+model_provider = "openrouter"
+model = "anthropic/claude-sonnet-4.5"
+```
+
+Für ein günstigeres Modell die Zeile `model` ersetzen, z. B.
+`openai/gpt-5-mini`, `google/gemini-2.5-pro` oder `deepseek/deepseek-chat`.
+Danach nichts neu starten – Codex liest die Datei bei jedem Lauf.
+
+Grenzen des Modells beachten: sehr kleine Modelle halten die 100x-Struktur
+(acht Schritte, sechs Eigenschaften) oft nicht durch und liefern dann lieber
+schnell etwas Hübsches statt etwas Geprüftem.
