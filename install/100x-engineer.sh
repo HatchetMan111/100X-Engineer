@@ -324,6 +324,10 @@ do_install() {
     fi
   done
   [ "$ok" -eq 1 ] || die "Konnte 100x-engineer-inner.sh nicht laden (GitHub + jsDelivr fehlgeschlagen)"
+  # Der Host übergibt AGENT_CHOICE – ein altes inner.sh ignoriert das still.
+  if [ "$AGENT_CHOICE" != "auto" ] && ! grep -q "AGENT_CHOICE" "$stage/inner.sh"; then
+    die "Geladenes inner.sh unterstützt --agent noch nicht (CDN-Lag). Bitte in 1–2 Minuten erneut versuchen."
+  fi
 
   local tarball="$stage/src.tar.gz"
   ok=0
