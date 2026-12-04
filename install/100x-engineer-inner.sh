@@ -98,7 +98,7 @@ import json, pathlib
 p = pathlib.Path("/opt/100x-engineer/config.json")
 cfg = json.loads(p.read_text()) if p.exists() else {}
 cfg.setdefault("agent", {}).update({
-    "command": "codex exec --full-auto --skip-git-repo-check {brief}",
+    "command": "codex exec --sandbox workspace-write -c sandbox_workspace_write.network_access=true --skip-git-repo-check {brief}",
     "label": "Codex (OpenRouter)",
 })
 cfg.setdefault("verify", {}).update({

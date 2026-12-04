@@ -177,7 +177,7 @@ Projektordner gelesen, nicht aus dem Report.
 ```json
 {
   "agent": {
-    "command": "codex exec --full-auto --skip-git-repo-check {brief}",
+    "command": "codex exec --sandbox workspace-write -c sandbox_workspace_write.network_access=true --skip-git-repo-check {brief}",
     "label": "Codex (OpenRouter)",
     "env": {}
   },
