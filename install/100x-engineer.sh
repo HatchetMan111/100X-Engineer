@@ -331,10 +331,14 @@ do_install() {
 
   local tarball="$stage/src.tar.gz"
   ok=0
-  for base in "$TARBALL_BASE" \
-              "https://codeload.github.com/HatchetMan111/100X-Engineer/tar.gz/refs/heads/main" \
-              "https://github.com/HatchetMan111/100X-Engineer/archive/refs/heads/main.tar.gz"; do
-    if wget -qO "$tarball" "$base" 2>/dev/null; then ok=1; break; fi
+  # Cache-Buster: codeload/CDN liefern sonst minutenlang den alten Stand.
+  local cb; cb="cb=$(date +%s)"
+  for base in "${TARBALL_BASE}?${cb}" \
+              "https://codeload.github.com/HatchetMan111/100X-Engineer/tar.gz/refs/heads/main?${cb}" \
+              "https://github.com/HatchetMan111/100X-Engineer/archive/refs/heads/main.tar.gz?${cb}"; do
+    if wget -qO "$tarball" "$base" 2>/dev/null && tar -tzf "$tarball" >/dev/null 2>&1; then
+      ok=1; break
+    fi
   done
   [ "$ok" -eq 1 ] || die "Konnte Quellcode nicht von GitHub laden"
 
