@@ -5,7 +5,7 @@
 # =============================================================================
 set -Eeuo pipefail
 
-# 100X-ENGINEER-INNER-VERSION 1
+# 100X-ENGINEER-INNER-VERSION 2
 
 APP_DIR="/opt/100x-engineer"
 SRC_DIR="/root/100x-engineer-src"
