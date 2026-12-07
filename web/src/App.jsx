@@ -14,6 +14,12 @@ async function api(path, opts) {
   return res.json();
 }
 
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
 export default function App() {
   const [projects, setProjects] = useState([]);
   const [runs, setRuns] = useState([]);
@@ -27,7 +33,10 @@ export default function App() {
   const [keyState, setKeyState] = useState("");
   const [screens, setScreens] = useState([]);
   const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [logModal, setLogModal] = useState(false);
   const es = useRef(null);
+  const logTextRef = useRef("");
 
   const load = useCallback(async () => {
     try {
@@ -42,7 +51,7 @@ export default function App() {
   useEffect(() => {
     if (!run) { setScreens([]); return; }
     api(`/api/runs/${run.id}/screens`).then(setScreens).catch(() => setScreens([]));
-  }, [run?.id, log]);
+  }, [run?.id]);
 
   useEffect(() => {
     if (!run) return;
@@ -50,27 +59,81 @@ export default function App() {
     const src = new EventSource(`/api/runs/${run.id}/events`);
     es.current = src;
     setLog("");
+    logTextRef.current = "";
     src.onmessage = (ev) => {
       const data = JSON.parse(ev.data);
-      if (data.text) setLog((prev) => prev + data.text);
+      if (data.text) {
+        logTextRef.current += data.text;
+        setLog(logTextRef.current);
+      }
       if (data.done) { src.close(); load(); }
+    };
+    src.onerror = () => {
+      // Reconnect after 2s
+      setTimeout(() => {
+        if (run && run.status === "running") load();
+      }, 2000);
     };
     return () => src.close();
   }, [run?.id, load]);
 
   async function addProject() {
     if (!name.trim()) return;
-    await api("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, brief: "" }) });
-    setName(""); load();
+    setLoading(true);
+    try {
+      await api("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, brief: "" }) });
+      setName(""); load();
+    } catch (e) { setErr(String(e)); }
+    finally { setLoading(false); }
   }
 
   async function startRun() {
-    if (!sel) return;
-    const r = await api(`/api/projects/${sel.id}/runs`, { method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode, brief }) });
-    setRun(r); load();
+    if (!sel || loading) return;
+    setLoading(true);
+    try {
+      const r = await api(`/api/projects/${sel.id}/runs`, { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, brief }) });
+      setRun(r); load();
+    } catch (e) { setErr(String(e)); }
+    finally { setLoading(false); }
+  }
+
+  async function cancelRun() {
+    if (!run) return;
+    try {
+      await api(`/api/runs/${run.id}/cancel`, { method: "POST" });
+      load();
+    } catch (e) { setErr(String(e)); }
+  }
+
+  async function retryRun() {
+    if (!run) return;
+    setLoading(true);
+    try {
+      const r = await api(`/api/runs/${run.id}/retry`, { method: "POST" });
+      setRun(r); load();
+    } catch (e) { setErr(String(e)); }
+    finally { setLoading(false); }
+  }
+
+  function copyLog() {
+    navigator.clipboard.writeText(logTextRef.current || log);
+  }
+
+  function downloadLog() {
+    const blob = new Blob([logTextRef.current || log], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `run-${run?.id || "log"}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleBriefChange(e) {
+    setBrief(e.target.value);
   }
 
   const selRuns = runs.filter((r) => r.project_id === sel?.id);
@@ -88,7 +151,7 @@ export default function App() {
         </div>
       </header>
 
-      {err && <div className="err">{err}</div>}
+      {err && <div className="err" onClick={() => setErr("")}>{err} <span className="dismiss" onClick={(e)=>{e.stopPropagation();setErr("")}}>×</span></div>}
 
       <main>
         <aside>
@@ -96,7 +159,7 @@ export default function App() {
           <div className="new">
             <input value={name} onChange={(e) => setName(e.target.value)}
               placeholder="Neues Projekt" onKeyDown={(e) => e.key === "Enter" && addProject()} />
-            <button onClick={addProject}>+</button>
+            <button onClick={addProject} disabled={loading}>+</button>
           </div>
           <ul>
             {projects.map((p) => (
@@ -112,13 +175,16 @@ export default function App() {
           {sel && (
             <>
               <h2>{sel.name}</h2>
-              <textarea rows={4} value={brief} onChange={(e) => setBrief(e.target.value)}
+              <textarea rows={4} value={brief} onChange={handleBriefChange}
                 placeholder="Ein Satz: Was soll gebaut werden?" />
+              <div className="brief-meta">{brief.length} Zeichen</div>
               <div className="row">
-                <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={loading}>
                   {MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
-                <button className="go" onClick={startRun}>Lauf starten</button>
+                <button className="go" onClick={startRun} disabled={loading || !brief.trim()}>
+                  {loading ? "…" : "Lauf starten"}
+                </button>
               </div>
 
               <h3>Läufe</h3>
@@ -133,11 +199,22 @@ export default function App() {
 
               {run && (
                 <div className="run">
-                  <div className="row">
+                  <div className="run-header">
                     <b>Lauf #{run.id}</b>
-                    {run.report_path && (
-                      <a href={`/api/runs/${run.id}/report`} target="_blank" rel="noreferrer">Report ↗</a>
-                    )}
+                    <div className="run-actions">
+                      {run.report_path && (
+                        <a href={`/api/runs/${run.id}/report`} target="_blank" rel="noreferrer" className="btn">Report ↗</a>
+                      )}
+                      {run.status === "running" && (
+                        <button className="btn danger" onClick={cancelRun}>Stop</button>
+                      )}
+                      {(run.status === "done" || run.status === "error") && (
+                        <button className="btn" onClick={retryRun}>Retry</button>
+                      )}
+                      <button className="btn" onClick={copyLog}>Copy Log</button>
+                      <button className="btn" onClick={downloadLog}>Download Log</button>
+                      <button className="btn" onClick={() => setLogModal(true)}>Full Log</button>
+                    </div>
                   </div>
                   <pre>{log || "…"}</pre>
                   {screens.length > 0 && (
@@ -159,6 +236,18 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {logModal && (
+        <div className="modal" onClick={() => setLogModal(false)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Log: Lauf #{run?.id}</h3>
+              <button className="close" onClick={() => setLogModal(false)}>×</button>
+            </div>
+            <pre>{logTextRef.current || log || "…"}</pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

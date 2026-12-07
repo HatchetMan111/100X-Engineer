@@ -23,11 +23,20 @@ Optionen direkt hinter dem schließenden Anführungszeichen:
 
 ```bash
 ... " --id 250 --memory 2048 --cores 2 --rootfs 12
+... " --agent codex --openrouter-key sk-or-v1-...
+... " --agent none      # keinen Agent installieren
 ... " --update      # Container aktualisieren
 ... " --status      # Status + URL anzeigen
 ... " --uninstall   # Container löschen (fragt nach)
 ... " --debug       # volles bash -x-Trace
 ```
+
+Parameter-Validierung:
+- `--cores`: 1-32
+- `--memory`: 512-65536 MB
+- `--swap`: 0-65536 MB
+- `--rootfs`: 4-1024 GB
+- `--agent`: auto | claude | codex | none
 
 Das Skript erzeugt einen **unprivilegierten LXC** (Standard: 2 vCPU, 2 GB RAM,
 512 MB Swap, 8 GB Disk), nimmt die **nächste freie CT-ID** und den **Thin-Pool**
@@ -238,6 +247,74 @@ dem LAN oder über VPN.
 ## Lizenz
 
 MIT – siehe [LICENSE](LICENSE).
+
+---
+
+## Troubleshooting
+
+### Agent startet nicht / `Agenten-Befehl nicht gefunden`
+
+1. Prüfen ob Agent installiert ist:
+   ```bash
+   pct exec 113 -- which codex
+   # oder
+   pct exec 113 -- which claude
+   ```
+2. Falls nicht: Neu installieren mit `--agent codex` oder `--agent claude`
+3. Bei Codex: `bubblewrap` muss installiert sein (Installer macht das automatisch)
+
+### OpenRouter 401 / 403 Fehler
+
+- Key in `/opt/100x-engineer/agent.env` prüfen (muss `sk-or-v1-...` sein, ca. 73 Zeichen)
+- Key neu setzen:
+  ```bash
+  pct exec 113 -- bash -c 'printf "OPENROUTER_API_KEY=%s\n" "sk-or-v1-DEINKEY" > /opt/100x-engineer/agent.env && chmod 600 /opt/100x-engineer/agent.env'
+  ```
+- Key-Status in der Web-UI prüfen (neben Agent-Name): `ok` / `placeholder` / `missing`
+
+### Container startet nicht / `pct create` fehlgeschlagen
+
+- Storage prüfen: `pvesm status` – `local-lvm` muss `active` sein
+- Template prüfen: `pveam list local` – Debian 12/13 muss vorhanden sein
+- Netzwerk: Bridge `vmbr0` muss existieren, DHCP muss laufen
+
+### Web-UI nicht erreichbar nach Reboot
+
+```bash
+pct exec 113 -- systemctl status 100x-engineer
+pct exec 113 -- journalctl -u 100x-engineer -n 50
+```
+- Port 8790 in Container-Firewall offen? (`pct exec 113 -- nft list ruleset`)
+
+### Logs wachsen unkontrolliert
+
+- Log-Rotation ist aktiv (Standard: 5 MB / 10.000 Zeilen)
+- Config anpassen in `/opt/100x-engineer/config.json` → `logging`
+- Manuell rotieren: `pct exec 113 -- systemctl restart 100x-engineer`
+
+### Codex `bubblewrap` Warnung
+
+```bash
+pct exec 113 -- apt-get install -y bubblewrap
+```
+Der Installer installiert das automatisch, falls fehlend.
+
+### Model-Wechsel bei Codex/OpenRouter
+
+Datei `/root/.codex/config.toml` im Container bearbeiten:
+```toml
+model = "openai/gpt-5-mini"
+# oder
+model = "google/gemini-2.5-pro"
+```
+Kein Neustart nötig – Codex liest die Datei bei jedem Lauf neu.
+
+### Config-Änderungen werden nicht wirksam
+
+Die Config wird per mtime überwacht – Änderungen an `/opt/100x-engineer/config.json` sind sofort aktiv (kein Neustart nötig).
+
+---
+
 ## Modell wählen (Codex + OpenRouter)
 
 `/root/.codex/config.toml` im Container:

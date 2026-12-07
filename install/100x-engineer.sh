@@ -22,6 +22,13 @@
 #  --openrouter-key  OpenRouter-Key; nur mit --agent codex sinnvoll.
 #              Landet in /opt/100x-engineer/agent.env (mode 600).
 #
+#  --cores     1-32 (Standard: 2)
+#  --memory    MB, 512-65536 (Standard: 2048)
+#  --swap      MB, 0-65536 (Standard: 512)
+#  --rootfs    GB, 4-1024 (Standard: 8)
+#
+#  --agent none  installiert keinen Agent (nur Web-UI)
+#
 #  Update / Status / Deinstall / Debug:
 #    ... " --update | --status | --uninstall | --debug
 #
@@ -161,6 +168,30 @@ parse_args() {
   if [ "$DEBUG" -eq 1 ]; then
     set -x
   fi
+}
+
+validate_numeric_args() {
+  # cores: 1-32
+  if ! [[ "$CT_CORES" =~ ^[0-9]+$ ]] || [ "$CT_CORES" -lt 1 ] || [ "$CT_CORES" -gt 32 ]; then
+    die "Ungültige CPU-Kerne: $CT_CORES (erlaubt: 1-32)"
+  fi
+  # memory: 512-65536 MB
+  if ! [[ "$CT_MEMORY" =~ ^[0-9]+$ ]] || [ "$CT_MEMORY" -lt 512 ] || [ "$CT_MEMORY" -gt 65536 ]; then
+    die "Ungültiger RAM: $CT_MEMORY MB (erlaubt: 512-65536)"
+  fi
+  # swap: 0-65536 MB
+  if ! [[ "$CT_SWAP" =~ ^[0-9]+$ ]] || [ "$CT_SWAP" -lt 0 ] || [ "$CT_SWAP" -gt 65536 ]; then
+    die "Ungültiger Swap: $CT_SWAP MB (erlaubt: 0-65536)"
+  fi
+  # rootfs: 4-1024 GB
+  if ! [[ "$CT_ROOTFS" =~ ^[0-9]+$ ]] || [ "$CT_ROOTFS" -lt 4 ] || [ "$CT_ROOTFS" -gt 1024 ]; then
+    die "Ungültige Disk: $CT_ROOTFS GB (erlaubt: 4-1024)"
+  fi
+  # agent choice
+  case "$AGENT_CHOICE" in
+    auto|claude|codex|none) ;;
+    *) die "Unbekannter Agent: $AGENT_CHOICE (erlaubt: auto|claude|codex|none)" ;;
+  esac
 }
 
 trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
@@ -424,6 +455,8 @@ main() {
   header
   parse_args "$@"
   require_host_prereqs
+
+  validate_numeric_args
 
   case "$MODE" in
     status)    do_status; exit 0 ;;

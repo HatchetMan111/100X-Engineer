@@ -145,7 +145,27 @@ async def run_events(rid: int) -> StreamingResponse:
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
-@app.get("/api/runs/{rid}/report", response_class=HTMLResponse)
+@app.post("/api/runs/{rid}/cancel")
+def cancel_run(rid: int) -> dict:
+    run = db.get_run(rid)
+    if run is None:
+        raise HTTPException(404, "Lauf nicht gefunden")
+    if run["status"] == "running":
+        runner.cancel_run(rid)
+        return {"ok": True, "message": "Abbruch signalisiert"}
+    return {"ok": False, "message": f"Lauf ist nicht aktiv (Status: {run['status']})"}
+
+
+@app.post("/api/runs/{rid}/retry")
+def retry_run(rid: int) -> dict:
+    run = db.get_run(rid)
+    if run is None:
+        raise HTTPException(404, "Lauf nicht gefunden")
+    if run["status"] == "running":
+        raise HTTPException(400, "Lauf läuft bereits")
+    # Neuer Lauf mit gleichen Parametern
+    new_run = runner.start(run["project_id"], run["mode"], run["brief"])
+    return new_run
 def run_report(rid: int) -> HTMLResponse:
     html = runner.report_html(rid)
     if html is None:

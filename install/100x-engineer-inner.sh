@@ -64,7 +64,18 @@ npm install --no-audit --no-fund --loglevel=error
 npm run build
 msg_ok "Frontend gebaut"
 
-msg_info "Richte Agent ein (${AGENT_CHOICE})"
+  if [ "$MODE" = "update" ]; then
+    msg_info "Prüfe bestehenden Agent..."
+    if [ "$AGENT_CHOICE" = "codex" ] && command -v codex >/dev/null 2>&1; then
+      msg_ok "Codex bereits installiert – überspringe Installation"
+    elif [ "$AGENT_CHOICE" = "claude" ] && command -v claude >/dev/null 2>&1; then
+      msg_ok "Claude Code bereits installiert – überspringe Installation"
+    else
+      msg_info "Agent nicht gefunden oder Wechsel erkannt – installiere neu"
+    fi
+  fi
+
+  msg_info "Richte Agent ein (${AGENT_CHOICE})"
 case "$AGENT_CHOICE" in
   claude)
     npm install -g --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code
@@ -91,6 +102,11 @@ EOF
       chmod 600 /opt/100x-engineer/agent.env
       msg_warn "Kein Key übergeben – OPENROUTER_API_KEY in /opt/100x-engineer/agent.env eintragen:"
       msg_warn "  echo 'OPENROUTER_API_KEY=sk-or-v1-...' > /opt/100x-engineer/agent.env && chmod 600 /opt/100x-engineer/agent.env"
+    fi
+    # bubblewrap für Codex-Sandbox prüfen
+    if ! command -v bwrap >/dev/null 2>&1; then
+      msg_info "Installiere bubblewrap für Codex-Sandbox"
+      apt-get install -y -qq bubblewrap >/dev/null
     fi
     # Config IMMER auf Codex stellen, auch ohne Key – sonst bliebe claude aktiv.
     "$APP_DIR/venv/bin/python" - <<'PY'
@@ -137,4 +153,7 @@ for _ in $(seq 1 20); do
 done
 [ "$code" = "200" ] || { journalctl -u 100x-engineer -n 30 --no-pager >&2; msg_error "HTTP ${code}"; exit 1; }
 msg_ok "Web-UI antwortet (HTTP 200)"
+msg_info "Räume apt-Cache auf"
+apt-get clean
+rm -rf /var/lib/apt/lists/*
 msg_info "Fertig – 100x-engineer läuft auf Port ${APP_PORT}"

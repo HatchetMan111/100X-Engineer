@@ -44,7 +44,8 @@ input, textarea, select, button {
   border-radius: 9px; padding: 9px 11px; font: inherit; width: 100%;
 }
 button { cursor: pointer; font-weight: 600; width: auto; }
-button:hover { border-color: var(--lime); }
+button:hover:not(:disabled) { border-color: var(--lime); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 .go { background: var(--lime); color: #0d0f0e; border-color: var(--lime); }
 .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; justify-content: space-between; }
 .row select { width: 160px; }
@@ -61,6 +62,40 @@ pre {
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
 .shots a { text-decoration: none; color: var(--dim); font-size: 12px; }
 .shots img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; margin-bottom: 4px; }
-.err { background: #2a1414; border: 1px solid var(--red); padding: 10px; border-radius: 9px; margin-bottom: 14px; }
-a { color: var(--lime); }
+.err { background: #2a1414; border: 1px solid var(--red); padding: 10px; border-radius: 9px; margin-bottom: 14px; cursor: pointer; position: relative; }
+.dismiss { position: absolute; right: 8px; top: 4px; cursor: pointer; color: var(--dim); }
+.brief-meta { font-size: 11px; color: var(--dim); margin-top: 4px; text-align: right; }
+.run-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.run-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 12px;
+  cursor: pointer; font-weight: 600; white-space: nowrap;
+}
+.btn:hover { border-color: var(--lime); }
+.btn.danger { border-color: var(--red); color: var(--red); }
+.btn.danger:hover { background: #2a1414; }
+.modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.modal-content {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; max-width: 90vw; max-height: 90vh;
+  width: 800px; display: flex; flex-direction: column;
+}
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; border-bottom: 1px solid var(--line);
+}
+.modal-header h3 { margin: 0; font-size: 16px; }
+.modal-content .close {
+  background: none; border: none; color: var(--dim); font-size: 24px;
+  cursor: pointer; padding: 0; line-height: 1;
+}
+.modal-content .close:hover { color: var(--lime); }
+.modal-content pre {
+  margin: 0; max-height: 70vh; border-radius: 0; border: none;
+  padding: 16px; overflow: auto;
+}
 @media (max-width: 720px) { main { grid-template-columns: 1fr; } }

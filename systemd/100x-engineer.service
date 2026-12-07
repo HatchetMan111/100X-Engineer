@@ -9,6 +9,7 @@ User=root
 WorkingDirectory=/opt/100x-engineer/backend
 Environment=X100E_CONFIG=/opt/100x-engineer/config.json
 Environment=X100E_DB=/opt/100x-engineer/app.db
+Environment=X100E_AGENT_ENV=/opt/100x-engineer/agent.env
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/100x-engineer/venv/bin/uvicorn app:app --host 0.0.0.0 --port 8790
 Restart=always
