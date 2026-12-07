@@ -54,6 +54,8 @@ rm -rf "$APP_DIR/web/node_modules" "$APP_DIR/web/dist"
 mkdir -p "$APP_DIR/projects"
 
 msg_info "Python-Umgebung"
+# Venv neu erstellen (evtl. kaputtes pip aus vorherigem Versuch entfernen)
+rm -rf "$APP_DIR/venv"
 python3 -m venv "$APP_DIR/venv"
 # Workaround für pip 25.x Bug mit Python 3.13 (open_rich_spinner)
 # Erst pip auf Version <25 festpinnen, DANN requirements installieren
