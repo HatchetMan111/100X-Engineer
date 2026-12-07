@@ -5,13 +5,14 @@
 # =============================================================================
 set -Eeuo pipefail
 
-# 100X-ENGINEER-INNER-VERSION 3
+# 100X-ENGINEER-INNER-VERSION 4
 
 APP_DIR="/opt/100x-engineer"
 SRC_DIR="/root/100x-engineer-src"
 APP_PORT="${APP_PORT:-8790}"
 AGENT_CHOICE="${AGENT_CHOICE:-auto}"
 OPENROUTER_KEY="${OPENROUTER_KEY:-}"
+MODE="${MODE:-install}"
 LOG_FILE="/var/log/100x-engineer-setup.log"
 
 C_RESET=$'\033[0m'; C_INFO=$'\033[34m'; C_OK=$'\033[32m'; C_WARN=$'\033[33m'; C_ERR=$'\033[31m'
