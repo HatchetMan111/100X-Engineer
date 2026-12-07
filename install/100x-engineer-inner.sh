@@ -55,9 +55,9 @@ mkdir -p "$APP_DIR/projects"
 
 msg_info "Python-Umgebung"
 python3 -m venv "$APP_DIR/venv"
-"$APP_DIR/venv/bin/pip" install --quiet --upgrade pip
 # Workaround für pip 25.x Bug mit Python 3.13 (open_rich_spinner)
-"$APP_DIR/venv/bin/pip" install --quiet --upgrade "pip<25" setuptools wheel
+# Erst pip auf Version <25 festpinnen, DANN requirements installieren
+"$APP_DIR/venv/bin/pip" install --quiet "pip<25" setuptools wheel
 "$APP_DIR/venv/bin/pip" install --quiet -r "$APP_DIR/backend/requirements.txt"
 
 msg_info "Baue Frontend (React/Vite)"
