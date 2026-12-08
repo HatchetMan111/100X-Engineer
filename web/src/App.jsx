@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Settings from "./Settings.jsx";
 
 const MODES = [
   ["100x", "Normal"],
@@ -35,6 +36,7 @@ export default function App() {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [logModal, setLogModal] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const es = useRef(null);
   const logTextRef = useRef("");
 
@@ -69,7 +71,6 @@ export default function App() {
       if (data.done) { src.close(); load(); }
     };
     src.onerror = () => {
-      // Reconnect after 2s
       setTimeout(() => {
         if (run && run.status === "running") load();
       }, 2000);
@@ -142,100 +143,107 @@ export default function App() {
     <div className="app">
       <header>
         <div className="brand"><span className="badge">100x</span> engineer</div>
-        <div className="agent">Agent: <b>{agent}</b>
-          {keyState && keyState !== "ok" && (
-            <span className="keywarn">
-              {keyState === "missing" ? " · kein API-Key" : " · Key ist Platzhalter"}
-            </span>
-          )}
+        <div className="header-right">
+          <div className="agent">Agent: <b>{agent}</b>
+            {keyState && keyState !== "ok" && (
+              <span className="keywarn">
+                {keyState === "missing" ? " · kein API-Key" : " · Key ist Platzhalter"}
+              </span>
+            )}
+          </div>
+          <button className="btn settings-btn" onClick={() => setShowSettings(true)}>Einstellungen</button>
         </div>
       </header>
 
       {err && <div className="err" onClick={() => setErr("")}>{err} <span className="dismiss" onClick={(e)=>{e.stopPropagation();setErr("")}}>×</span></div>}
 
-      <main>
-        <aside>
-          <h2>Projekte</h2>
-          <div className="new">
-            <input value={name} onChange={(e) => setName(e.target.value)}
-              placeholder="Neues Projekt" onKeyDown={(e) => e.key === "Enter" && addProject()} />
-            <button onClick={addProject} disabled={loading}>+</button>
-          </div>
-          <ul>
-            {projects.map((p) => (
-              <li key={p.id} className={sel?.id === p.id ? "on" : ""} onClick={() => { setSel(p); setRun(null); }}>
-                <b>{p.name}</b><small>{p.runs} Läufe</small>
-              </li>
-            ))}
-          </ul>
-        </aside>
+      {showSettings ? (
+        <Settings onBack={() => setShowSettings(false)} agent={agent} keyState={keyState} />
+      ) : (
+        <main>
+          <aside>
+            <h2>Projekte</h2>
+            <div className="new">
+              <input value={name} onChange={(e) => setName(e.target.value)}
+                placeholder="Neues Projekt" onKeyDown={(e) => e.key === "Enter" && addProject()} />
+              <button onClick={addProject} disabled={loading}>+</button>
+            </div>
+            <ul>
+              {projects.map((p) => (
+                <li key={p.id} className={sel?.id === p.id ? "on" : ""} onClick={() => { setSel(p); setRun(null); }}>
+                  <b>{p.name}</b><small>{p.runs} Läufe</small>
+                </li>
+              ))}
+            </ul>
+          </aside>
 
-        <section>
-          {!sel && <div className="empty">Projekt wählen oder anlegen.</div>}
-          {sel && (
-            <>
-              <h2>{sel.name}</h2>
-              <textarea rows={4} value={brief} onChange={handleBriefChange}
-                placeholder="Ein Satz: Was soll gebaut werden?" />
-              <div className="brief-meta">{brief.length} Zeichen</div>
-              <div className="row">
-                <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={loading}>
-                  {MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
-                <button className="go" onClick={startRun} disabled={loading || !brief.trim()}>
-                  {loading ? "…" : "Lauf starten"}
-                </button>
-              </div>
-
-              <h3>Läufe</h3>
-              <ul className="runs">
-                {selRuns.map((r) => (
-                  <li key={r.id} className={run?.id === r.id ? "on" : ""} onClick={() => setRun(r)}>
-                    <span className={`dot ${r.status}`} />
-                    #{r.id} {r.mode} <small>{r.verdict || r.status}</small>
-                  </li>
-                ))}
-              </ul>
-
-              {run && (
-                <div className="run">
-                  <div className="run-header">
-                    <b>Lauf #{run.id}</b>
-                    <div className="run-actions">
-                      {run.report_path && (
-                        <a href={`/api/runs/${run.id}/report`} target="_blank" rel="noreferrer" className="btn">Report ↗</a>
-                      )}
-                      {run.status === "running" && (
-                        <button className="btn danger" onClick={cancelRun}>Stop</button>
-                      )}
-                      {(run.status === "done" || run.status === "error") && (
-                        <button className="btn" onClick={retryRun}>Retry</button>
-                      )}
-                      <button className="btn" onClick={copyLog}>Copy Log</button>
-                      <button className="btn" onClick={downloadLog}>Download Log</button>
-                      <button className="btn" onClick={() => setLogModal(true)}>Full Log</button>
-                    </div>
-                  </div>
-                  <pre>{log || "…"}</pre>
-                  {screens.length > 0 && (
-                    <>
-                      <h3>Screenshots</h3>
-                      <div className="shots">
-                        {screens.map((s) => (
-                          <a key={s.name} href={s.url} target="_blank" rel="noreferrer">
-                            <img src={s.url} alt={s.name} loading="lazy" />
-                            <span>{s.name}</span>
-                          </a>
-                        ))}
-                      </div>
-                    </>
-                  )}
+          <section>
+            {!sel && <div className="empty">Projekt wählen oder anlegen.</div>}
+            {sel && (
+              <>
+                <h2>{sel.name}</h2>
+                <textarea rows={4} value={brief} onChange={handleBriefChange}
+                  placeholder="Ein Satz: Was soll gebaut werden?" />
+                <div className="brief-meta">{brief.length} Zeichen</div>
+                <div className="row">
+                  <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={loading}>
+                    {MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                  <button className="go" onClick={startRun} disabled={loading || !brief.trim()}>
+                    {loading ? "…" : "Lauf starten"}
+                  </button>
                 </div>
-              )}
-            </>
-          )}
-        </section>
-      </main>
+
+                <h3>Läufe</h3>
+                <ul className="runs">
+                  {selRuns.map((r) => (
+                    <li key={r.id} className={run?.id === r.id ? "on" : ""} onClick={() => setRun(r)}>
+                      <span className={`dot ${r.status}`} />
+                      #{r.id} {r.mode} <small>{r.verdict || r.status}</small>
+                    </li>
+                  ))}
+                </ul>
+
+                {run && (
+                  <div className="run">
+                    <div className="run-header">
+                      <b>Lauf #{run.id}</b>
+                      <div className="run-actions">
+                        {run.report_path && (
+                          <a href={`/api/runs/${run.id}/report`} target="_blank" rel="noreferrer" className="btn">Report ↗</a>
+                        )}
+                        {run.status === "running" && (
+                          <button className="btn danger" onClick={cancelRun}>Stop</button>
+                        )}
+                        {(run.status === "done" || run.status === "error") && (
+                          <button className="btn" onClick={retryRun}>Retry</button>
+                        )}
+                        <button className="btn" onClick={copyLog}>Copy Log</button>
+                        <button className="btn" onClick={downloadLog}>Download Log</button>
+                        <button className="btn" onClick={() => setLogModal(true)}>Full Log</button>
+                      </div>
+                    </div>
+                    <pre>{log || "…"}</pre>
+                    {screens.length > 0 && (
+                      <>
+                        <h3>Screenshots</h3>
+                        <div className="shots">
+                          {screens.map((s) => (
+                            <a key={s.name} href={s.url} target="_blank" rel="noreferrer">
+                              <img src={s.url} alt={s.name} loading="lazy" />
+                              <span>{s.name}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </main>
+      )}
 
       {logModal && (
         <div className="modal" onClick={() => setLogModal(false)}>
